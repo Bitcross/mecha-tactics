@@ -1,0 +1,43 @@
+name: Deploy Mecha Tactics
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: GitHub Release tag containing mecha-tactics-web.zip
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+
+      - name: Unpack the web build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          gh release download --repo "$GITHUB_REPOSITORY" \
+            --pattern mecha-tactics-web.zip -- "$RELEASE_TAG"
+          unzip -q mecha-tactics-web.zip -d site
+          test -s site/index.html
+          test -s site/index.js
+          test -s site/index.wasm
+          test -s site/index.pck
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+      - uses: actions/deploy-pages@v4
+        id: deployment
